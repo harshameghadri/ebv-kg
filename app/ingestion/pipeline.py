@@ -2,9 +2,10 @@
 
 import logging
 import os
+import uuid
 import psycopg
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.ingestion.pubmed_scraper import PubMedScraper
 from app.ingestion.pmc_parser import PMCXMLParser
@@ -245,10 +246,10 @@ class ETLPipeline:
                 database=self.neo4j_database
             )
             materializer = Materializer(neo4j_client=neo4j_client)
-            # Sync approved/pending relationships for current batch documents (or latest 500)
+            # Sync approved relationships for current batch documents (or latest 500)
             materialized_stats = materializer.materialize_graph(
                 pg_conn=pg_conn_neo4j,
-                curation_statuses=["APPROVED", "PENDING"],
+                curation_statuses=["APPROVED"],
                 doc_ids=processed_doc_ids if processed_doc_ids else None
             )
         finally:
@@ -271,7 +272,7 @@ class ETLPipeline:
         parsed: Dict[str, Any],
         ner_extractor: NERExtractor,
         entity_mapper: EntityMapper
-    ) -> int:
+    ) -> tuple[int, uuid.UUID | None]:
         """Helper to extract entities and map document content into PostgreSQL."""
         text_chunks = parsed.get("text_chunks", [])
         if not text_chunks:

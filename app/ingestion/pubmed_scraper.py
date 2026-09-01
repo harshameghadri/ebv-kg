@@ -13,6 +13,9 @@ from pathlib import Path
 from typing import Any
 
 import requests
+import logging
+
+logger = logging.getLogger(__name__)
 
 ESEARCH_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
 ESUMMARY_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi"
@@ -260,10 +263,6 @@ class PubMedScraper:
 
     def fetch_via_paperclip(self, pmid_or_pmcid: str) -> dict[str, Any] | None:
         """Fetch article metadata and full text from Paperclip CLI as a fallback."""
-        import subprocess
-        import json
-        import shutil
-
         paper_id = pmid_or_pmcid
         ids_to_try = [paper_id]
         if paper_id.isdigit():
@@ -388,6 +387,11 @@ class PubMedScraper:
                     "authors": [],
                 },
             )
+
+            # Skip retracted papers — do not ingest into knowledge graph
+            if meta.get("retracted"):
+                logger.info("Skipping retracted paper PMID:%s — '%s'", pmid, meta.get("title", ""))
+                continue
 
             pmc_id = meta.get("pmcid") or pmid
             xml_content = self.fetch_pmc_xml(pmc_id)

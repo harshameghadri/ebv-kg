@@ -1,10 +1,13 @@
 """Hybrid retriever module combining dense vector search and sparse full-text search."""
 
+import logging
 import os
 from typing import Any
 
 from app.retrieval.embeddings import EmbeddingClient
 from app.retrieval.vector import LanceDBClient
+
+logger = logging.getLogger(__name__)
 
 
 class HybridRetriever:
@@ -29,7 +32,7 @@ class HybridRetriever:
         self.vector_client = vector_client or LanceDBClient()
         self.embedding_client = embedding_client or EmbeddingClient()
         self.reranker_model_name = reranker_model_name or os.getenv(
-            "RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2"
+            "RERANKER_MODEL", "BAAI/bge-reranker-v2-m3"
         )
         self._reranker = None
         self._reranker_failed = False
@@ -71,10 +74,11 @@ class HybridRetriever:
 
                 self._reranker = CrossEncoder(self.reranker_model_name, device=device)
             except Exception as e:
-                print(
-                    f"Warning: Failed to load CrossEncoder model "
-                    f"'{self.reranker_model_name}'. Reranking will fall "
-                    f"back to hybrid retrieval scores. Error: {e}"
+                logger.warning(
+                    "Failed to load CrossEncoder model '%s'. "
+                    "Reranking will fall back to hybrid retrieval scores. Error: %s",
+                    self.reranker_model_name,
+                    e,
                 )
                 self._reranker_failed = True
                 self._reranker = None
@@ -120,7 +124,7 @@ class HybridRetriever:
                 query_vector, limit=d_limit
             )
         except Exception as e:
-            print(f"Warning: Dense retrieval failed: {e}")
+            logger.warning("Dense retrieval failed: %s", e)
             dense_results = []
 
         # 2. Sparse Lexical Retrieval (PostgreSQL FTS + LanceDB FTS)
@@ -147,7 +151,7 @@ class HybridRetriever:
             except Exception:
                 pass
         except Exception as e:
-            print(f"Warning: LanceDB FTS query failed: {e}")
+            logger.warning("LanceDB FTS query failed: %s", e)
 
         # Always augment with direct PostgreSQL keyword matching for high biological specificity
         try:
@@ -206,7 +210,7 @@ class HybridRetriever:
                                     seen_ids.add(rid)
 
         except Exception as pg_err:
-            print(f"Warning: PostgreSQL sparse retrieval failed: {pg_err}")
+            logger.warning("PostgreSQL sparse retrieval failed: %s", pg_err)
 
 
         # 3. Candidate Fusion
@@ -246,7 +250,7 @@ class HybridRetriever:
                                     r["score"] = 0.5
                                     combined_candidates.append(r)
             except Exception as pg_err:
-                print(f"Warning: PostgreSQL fallback search failed: {pg_err}")
+                logger.warning("PostgreSQL fallback search failed: %s", pg_err)
 
         if not combined_candidates:
             return []
@@ -263,7 +267,7 @@ class HybridRetriever:
                 # Sort by reranked score descending
                 combined_candidates.sort(key=lambda x: x["score"], reverse=True)
             except Exception as e:
-                print(f"Warning: Reranking prediction failed: {e}")
+                logger.warning("Reranking prediction failed: %s", e)
 
         # Return top_k candidates with requested keys
         output_keys = [

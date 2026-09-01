@@ -12,7 +12,7 @@ import requests
 
 logger = logging.getLogger(__name__)
 
-ALLOWED_ENTITY_TYPES = {"GENE", "PROTEIN", "CELL_TYPE", "DISEASE", "CHEMICAL"}
+ALLOWED_ENTITY_TYPES = {"GENE", "PROTEIN", "CELL_TYPE", "DISEASE", "CHEMICAL", "ANATOMY"}
 
 BERN2_TYPE_MAP = {
     "gene": "GENE",
@@ -291,16 +291,17 @@ class NERExtractor:
             "Organism_substance": "CHEMICAL",
             "Sign_or_symptom": "DISEASE",
             "Sign_symptom": "DISEASE",
-            "Diagnostic_procedure": "GENE",
+            # "Diagnostic_procedure" excluded — lab techniques (PCR, ELISA) are not genes
             "Medication": "CHEMICAL",
-            "Biological_structure": "CELL_TYPE",
-            "Lab_value": "CHEMICAL",
-            "Detailed_description": "DISEASE",
+            "Biological_structure": "ANATOMY",
+            # "Lab_value" excluded — quantitative measurements are not chemicals
+            # "Detailed_description" excluded — generic text spans are not diseases
             "GENE": "GENE",
             "PROTEIN": "PROTEIN",
             "CELL_TYPE": "CELL_TYPE",
             "DISEASE": "DISEASE",
             "CHEMICAL": "CHEMICAL",
+            "ANATOMY": "ANATOMY",
         }
 
         for segment in text_segments:

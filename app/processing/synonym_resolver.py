@@ -96,7 +96,8 @@ class SynonymResolver:
             {"term": "BMRF1", "canonical_id": "UniProt:P03191", "symbol": "BMRF1", "aliases": ["EA-D", "EBV EA-D"]},
         ]
         DEFAULT_BIOMEDICAL_DICT: dict[str, list[dict[str, Any]]] = {
-            "hgnc": ebv_protein_entries + [
+            "viral": ebv_protein_entries,
+            "hgnc": [
                 {"term": "CD21", "canonical_id": "HGNC:2333", "symbol": "CR2", "aliases": ["CD21", "CR2", "Complement Receptor 2"]},
                 {"term": "CD19", "canonical_id": "HGNC:1633", "symbol": "CD19", "aliases": ["B-lymphocyte antigen CD19"]},
                 {"term": "CD20", "canonical_id": "HGNC:7436", "symbol": "MS4A1", "aliases": ["CD20", "MS4A1"]},
@@ -108,7 +109,7 @@ class SynonymResolver:
                 {"term": "NFKB1", "canonical_id": "HGNC:7794", "symbol": "NFKB1", "aliases": ["NF-kB", "NFKB", "p50"]},
                 {"term": "STAT3", "canonical_id": "HGNC:11364", "symbol": "STAT3", "aliases": ["Signal transducer and activator of transcription 3"]},
             ],
-            "uniprot": ebv_protein_entries,
+            "uniprot": [],
             "cl": [
                 {"term": "B cell", "canonical_id": "CL:0000236", "symbol": "B cell", "aliases": ["B-cell", "B lymphocyte", "B cells", "B-cells"]},
                 {"term": "Memory B cell", "canonical_id": "CL:0000787", "symbol": "Memory B cell", "aliases": ["Memory B-cell", "Memory B cells"]},

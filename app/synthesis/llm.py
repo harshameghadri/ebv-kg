@@ -21,14 +21,19 @@ class ClaudeSynthesisClient:
     ):
         """Initialize the client with an optional API key and model."""
         self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY")
+        self.groq_api_key = os.getenv("GROQ_API_KEY")
         self.model = model
         self._local_gen = None
-        self.use_local = os.getenv("USE_LOCAL_LLM", "false").lower() == "true" or not self.api_key
         
-        # Only initialize Anthropic client if we are not forced to be local
-        if not self.use_local:
+        # Use Anthropic if available, otherwise Groq API, otherwise local fallback
+        if self.api_key:
+            self.use_provider = "anthropic"
             self.client = Anthropic(api_key=self.api_key)
+        elif self.groq_api_key:
+            self.use_provider = "groq"
+            self.client = None
         else:
+            self.use_provider = "local"
             self.client = None
 
     def _get_local_generator(self) -> Any:
@@ -122,8 +127,34 @@ class ClaudeSynthesisClient:
             graph_context=graph_context_str
         )
         
-        # Check if using local model or fallback
-        if self.use_local or not self.client:
+        # Check provider: Groq API, Anthropic, or local model
+        if self.use_provider == "groq":
+            try:
+                import urllib.request
+                groq_key = self.groq_api_key
+                url = "https://api.groq.com/openai/v1/chat/completions"
+                headers = {
+                    "Authorization": f"Bearer {groq_key}",
+                    "Content-Type": "application/json"
+                }
+                payload = {
+                    "model": os.getenv("GROQ_MODEL", "llama-3.1-8b-instant"),
+                    "messages": [
+                        {"role": "system", "content": SYSTEM_PROMPT_TEMPLATE},
+                        {"role": "user", "content": user_prompt}
+                    ],
+                    "temperature": 0.2,
+                    "response_format": {"type": "json_object"}
+                }
+                req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    res_data = json.loads(resp.read().decode("utf-8"))
+                    raw_text = res_data["choices"][0]["message"]["content"]
+                    return self._parse_llm_response(raw_text, retrieved_chunks)
+            except Exception as e:
+                logger.warning("Groq API call failed: %s. Falling back to local pipeline.", e)
+
+        if self.use_provider == "local" or not self.client:
             try:
                 nlp = self._get_local_generator()
                 messages = [

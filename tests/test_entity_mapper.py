@@ -446,11 +446,12 @@ def test_map_document_content_success():
         if r["source_entity_id"] == ebna1_id and r["target_entity_id"] == lymphoma_id
     )
     assert rel1["relationship_type"] in ("EXPRESSES", "ASSOCIATED_WITH")
-    assert rel1["curation_status"] == "APPROVED"
-    # Combined confidence: product of constituent confidences
-    # constituent 1 (EBNA1): ner_conf=0.98, res_conf=0.99
-    # constituent 2 (lymphoma): ner_conf=0.95, res_conf=0.95
-    expected_conf = 0.98 * 0.99 * 0.95 * 0.95
+    assert rel1["curation_status"] == "PENDING"
+    # Spec-aligned weighted confidence:
+    # constituent 1 (EBNA1): ner_conf=0.98, res_conf=0.99 -> 0.7*0.98 + 0.3*0.99 = 0.983
+    # constituent 2 (lymphoma): ner_conf=0.95, res_conf=0.95 -> 0.7*0.95 + 0.3*0.95 = 0.95
+    # min_entity_conf = 0.95 -> expected_conf = 0.6 * (0.7 + 0.3 * 0.95) = 0.591
+    expected_conf = 0.6 * (0.7 + 0.3 * min(0.7 * 0.98 + 0.3 * 0.99, 0.7 * 0.95 + 0.3 * 0.95))
     assert pytest.approx(rel1["confidence_score"]) == expected_conf
 
     # Verify UnresolvedGeneX - Lymphoma relationship
@@ -460,9 +461,10 @@ def test_map_document_content_success():
         if r["source_entity_id"] == fallback_id and r["target_entity_id"] == lymphoma_id
     )
     assert rel2["relationship_type"] == "ASSOCIATED_WITH"
-    # constituent 1 (fallback): ner_conf=0.85, res_conf=0.5
-    # constituent 2 (lymphoma): ner_conf=0.92, res_conf=0.95
-    expected_fallback_conf = 0.85 * 0.5 * 0.92 * 0.95
+    # constituent 1 (fallback): ner_conf=0.85, res_conf=0.5 -> 0.7*0.85 + 0.3*0.5 = 0.745
+    # constituent 2 (lymphoma): ner_conf=0.92, res_conf=0.95 -> 0.7*0.92 + 0.3*0.95 = 0.929
+    # min_entity_conf = 0.745 -> expected_fallback_conf = 0.6 * (0.7 + 0.3 * 0.745) = 0.5541
+    expected_fallback_conf = 0.6 * (0.7 + 0.3 * min(0.7 * 0.85 + 0.3 * 0.5, 0.7 * 0.92 + 0.3 * 0.95))
     assert pytest.approx(rel2["confidence_score"]) == expected_fallback_conf
 
     # 5. Relationship Evidence
@@ -555,7 +557,7 @@ def test_map_document_content_idempotency():
     # Verify confidence was updated to the higher one
     new_rel_conf = conn.db_state["relationships"][orig_rel_id]["confidence_score"]
     assert new_rel_conf > orig_rel_conf
-    expected_new_conf = 0.95 * 0.99 * 0.96 * 0.95
+    expected_new_conf = 0.6 * (0.7 + 0.3 * min(0.7 * 0.95 + 0.3 * 0.99, 0.7 * 0.96 + 0.3 * 0.95))
     assert pytest.approx(new_rel_conf) == expected_new_conf
 
     # Verify synonyms array for EBNA1 updated to include EBNA-1

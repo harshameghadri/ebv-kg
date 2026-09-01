@@ -25,11 +25,11 @@ def test_client_init():
     """Verify that EmbeddingClient initializes with correct defaults and environment variables."""
     # Test default initialization
     client = EmbeddingClient()
-    assert client.model_name == "allenai/specter2"
+    assert client.model_name == "BAAI/bge-m3"
     assert client._device is None
     assert client._model is None
     assert client._flag_model is None
-    assert not client._is_bge_m3
+    assert client._is_bge_m3
 
     # Test initialization with customized model name
     client_custom = EmbeddingClient(model_name="allenai/specter2")

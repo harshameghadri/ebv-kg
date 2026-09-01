@@ -102,7 +102,7 @@ class Materializer:
                         else [],
                     }
                 )
-            logger.info(f"Upserting {len(entity_nodes)} Entity nodes to Neo4j...")
+            logger.info("Upserting %d Entity nodes to Neo4j...", len(entity_nodes))
             stats["entities"] = self.neo4j_client.bulk_upsert_nodes(
                 label="Entity",
                 nodes=entity_nodes,
@@ -128,7 +128,7 @@ class Materializer:
             for p in papers:
                 if not p["doi"]:
                     logger.warning(
-                        f"Skipping paper with ID {p['id']} because it lacks a DOI."
+                        "Skipping paper with ID %s because it lacks a DOI.", p["id"]
                     )
                     continue
                 paper_nodes.append(
@@ -146,7 +146,7 @@ class Materializer:
                     }
                 )
             if paper_nodes:
-                logger.info(f"Upserting {len(paper_nodes)} Paper nodes to Neo4j...")
+                logger.info("Upserting %d Paper nodes to Neo4j...", len(paper_nodes))
                 stats["papers"] = self.neo4j_client.bulk_upsert_nodes(
                     label="Paper",
                     nodes=paper_nodes,
@@ -223,7 +223,7 @@ class Materializer:
 
             total_edges = 0
             for rel_type, edges in edges_by_type.items():
-                logger.info(f"Upserting {len(edges)} '{rel_type}' edges with rich properties to Neo4j...")
+                logger.info("Upserting %d '%s' edges with rich properties to Neo4j...", len(edges), rel_type)
                 upserted = self.neo4j_client.bulk_upsert_edges(
                     rel_type=rel_type,
                     edges=edges,
@@ -381,14 +381,14 @@ def main() -> None:
             database=args.neo4j_database,
         )
     except Exception as e:
-        logger.error(f"Failed to connect to Neo4j: {e}")
+        logger.error("Failed to connect to Neo4j: %s", e)
         sys.exit(1)
 
     logger.info("Connecting to PostgreSQL...")
     try:
         pg_conn = psycopg.connect(args.pg_dsn)
     except Exception as e:
-        logger.error(f"Failed to connect to PostgreSQL: {e}")
+        logger.error("Failed to connect to PostgreSQL: %s", e)
         neo4j_client.close()
         sys.exit(1)
 
@@ -406,7 +406,7 @@ def main() -> None:
             curation_statuses=args.curation_status,
         )
     except Exception as e:
-        logger.error(f"Error during materialization: {e}")
+        logger.error("Error during materialization: %s", e)
         sys.exit(1)
     finally:
         pg_conn.close()

@@ -5,6 +5,7 @@ import json
 import logging
 import uuid
 import itertools
+import psycopg
 from collections import defaultdict
 from typing import Any
 
@@ -17,6 +18,8 @@ TYPE_PRIORITY: dict[str, int] = {
     "CHEMICAL": 1,
     "GENE": 2,
     "PROTEIN": 2,
+    "VIRAL_FACTOR": 2,
+    "ANATOMY": 3,
     "CELL_TYPE": 3,
     "DISEASE": 4,
 }
@@ -69,15 +72,6 @@ def determine_relationship_type(t1: str, t2: str, chunk_content: str = "") -> st
     elif "CHEMICAL" in types and "DISEASE" in types:
         return "TREATS" if ("treat" in content_lower or "therap" in content_lower or "drug" in content_lower) else "ASSOCIATED_WITH"
     return "CO_OCCURRING"
-    
-# priorities continue below...
-TYPE_PRIORITY: dict[str, int] = {
-    "CHEMICAL": 1,
-    "GENE": 2,
-    "PROTEIN": 2,
-    "CELL_TYPE": 3,
-    "DISEASE": 4,
-}
 
 
 class EntityMapper:
@@ -393,12 +387,28 @@ class EntityMapper:
                             source_ent["entity_type"], target_ent["entity_type"], chunk_content
                         )
 
-                        combined_confidence = (
-                            source_ent["ner_confidence"]
-                            * source_ent["resolution_confidence"]
-                            * target_ent["ner_confidence"]
-                            * target_ent["resolution_confidence"]
+                        # Spec-aligned weighted confidence formula
+                        # Entity Conf = 0.7 × NER + 0.3 × Resolution
+                        entity_conf_src = (
+                            0.7 * source_ent["ner_confidence"]
+                            + 0.3 * source_ent["resolution_confidence"]
                         )
+                        entity_conf_tgt = (
+                            0.7 * target_ent["ner_confidence"]
+                            + 0.3 * target_ent["resolution_confidence"]
+                        )
+                        min_entity_conf = min(entity_conf_src, entity_conf_tgt)
+
+                        # Co-occurrence base (no LLM component yet)
+                        co_occurrence_base = 0.6
+
+                        # Apply entity confidence gate per spec
+                        if min_entity_conf < 0.60:
+                            combined_confidence = 0.0
+                        else:
+                            combined_confidence = co_occurrence_base * (
+                                0.7 + 0.3 * min_entity_conf
+                            )
 
                         rel_key = (source_entity_id, target_entity_id, rel_type)
                         
@@ -431,11 +441,14 @@ class EntityMapper:
                     rel_type = rel_data["rel_type"]
                     combined_confidence = rel_data["combined_confidence"]
 
-                    # Determine 3-tier curation status
+                    # 3-tier curation gate per spec
                     if combined_confidence >= 0.80:
                         curation_status = "APPROVED"
-                    else:
+                    elif combined_confidence >= 0.50:
                         curation_status = "PENDING"
+                    else:
+                        # Auto-reject low-confidence edges — skip DB write entirely
+                        continue
 
                     relationship_id = uuid.uuid4()
                     cursor.execute(

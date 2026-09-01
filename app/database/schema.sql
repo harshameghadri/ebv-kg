@@ -8,7 +8,9 @@ CREATE TABLE IF NOT EXISTS documents (
     title TEXT,
     journal VARCHAR,
     published_date DATE,
-    parsed_json JSONB
+    parsed_json JSONB,
+    quality_score DOUBLE PRECISION,
+    extraction_tier VARCHAR(16)
 );
 
 -- Indexes for documents
@@ -22,6 +24,7 @@ CREATE TABLE IF NOT EXISTS document_chunks (
     chunk_index INT NOT NULL,
     content TEXT,
     token_count INT,
+    section VARCHAR(64),
     CONSTRAINT uq_document_chunks_doc_index UNIQUE (document_id, chunk_index)
 );
 

@@ -126,7 +126,6 @@ class GraphRetriever:
 
                     # Check for exact word or phrase match of name or synonyms
                     terms_to_check = [name] + list(synonyms)
-                    matched = False
                     for term in terms_to_check:
                         if not term:
                             continue
@@ -135,9 +134,6 @@ class GraphRetriever:
                         if re.search(pattern, lowered_query):
                             canonical_ids.add(canonical_id)
                             break
-
-                    if matched:
-                        canonical_ids.add(canonical_id)
 
             except Exception as e:
                 logger.warning("Error matching candidate entities in Neo4j: %s", e)

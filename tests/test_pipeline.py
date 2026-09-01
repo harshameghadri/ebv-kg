@@ -145,7 +145,7 @@ def test_run_etl_pipeline_success(
     mock_materializer.materialize_graph.assert_called_once()
     called_kwargs = mock_materializer.materialize_graph.call_args.kwargs
     assert called_kwargs["pg_conn"] == mock_conn
-    assert called_kwargs["curation_statuses"] == ["APPROVED", "PENDING"]
+    assert called_kwargs["curation_statuses"] == ["APPROVED"]
     assert "doc_ids" in called_kwargs
 
 

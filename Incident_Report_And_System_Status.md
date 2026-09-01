@@ -124,3 +124,35 @@ flowchart TD
 * **Retrieval & Scorer**: [`app/retrieval/hybrid.py`](file:///Volumes/Projects/ebv_KG/app/retrieval/hybrid.py), [`app/processing/ebv_scorer.py`](file:///Volumes/Projects/ebv_KG/app/processing/ebv_scorer.py)
 * **Materialization & Graph**: [`app/materialization/materializer.py`](file:///Volumes/Projects/ebv_KG/app/materialization/materializer.py), [`app/materialization/neo4j_client.py`](file:///Volumes/Projects/ebv_KG/app/materialization/neo4j_client.py)
 * **Pueue Enqueue Script**: [`queue_searches.sh`](file:///Volumes/Projects/ebv_KG/queue_searches.sh) (Configured for group `dbingest` with 20 parallel workers).
+
+---
+
+## 4. 🛠️ 2026-08-27 — Code Audit Fixes & System Alignment
+
+### Findings
+- 3 critical bugs (missing logger crashes, missing psycopg import, return type mismatch)
+- 4 incorrect NER label mappings creating spurious gene/disease/chemical entities
+- Confidence formula producing systematically low scores (4-factor product vs. spec weighted sum)
+- PENDING edges materializing to Neo4j graph view (should be APPROVED only)
+- Retracted papers not filtered during ingestion
+
+### Fixes Applied
+- **Phase 0 — Surgical Bug Fixes**:
+  - `app/ingestion/pubmed_scraper.py`: Added module logger and removed duplicate inner imports.
+  - `app/processing/entity_mapper.py`: Added missing `import psycopg` and removed duplicate `TYPE_PRIORITY`.
+  - `app/retrieval/graph.py`: Removed dead `matched` variable and unreachable condition.
+  - `app/ingestion/pipeline.py`: Corrected return type annotation on `_process_parsed_doc`.
+- **Phase 1 — Scientific Integrity Fixes**:
+  - `app/processing/ner_extractor.py`: Added `ANATOMY` entity type; mapped `Biological_structure` $\to$ `ANATOMY`; excluded `Diagnostic_procedure`, `Lab_value`, `Detailed_description` noise.
+  - `app/processing/entity_mapper.py`: Implemented spec-aligned weighted confidence formula with entity confidence gate and 3-tier curation auto-rejection ($<0.50$).
+  - `app/ingestion/pipeline.py`: Materialize only `APPROVED` edges to Neo4j.
+  - `app/ingestion/pubmed_scraper.py`: Activated retraction filtering in `scrape()`.
+  - `app/processing/synonym_resolver.py`: Separated viral proteins from `hgnc` namespace into `viral` dictionary.
+- **Phase 2 — Spec Alignment Fixes**:
+  - `app/retrieval/embeddings.py`: Updated default model to `BAAI/bge-m3`.
+  - `app/retrieval/hybrid.py`: Updated default reranker to `BAAI/bge-reranker-v2-m3` and converted `print()` calls to `logger.warning()`.
+  - `app/database/schema.sql` & migration 001: Added `section` column to `document_chunks` and `quality_score`, `extraction_tier` to `documents`.
+  - `app/materialization/materializer.py`: Converted f-strings in logger calls to lazy `%s`/`%d` formatting.
+- **Phase 3 — Documentation & Test Verification**:
+  - Updated `Handover.md`, `Kanban.md`, and `Incident_Report_And_System_Status.md`.
+  - Updated pytest assertions in `test_embeddings.py`, `test_entity_mapper.py`, and `test_pipeline.py`.
