@@ -206,3 +206,44 @@ def test_invalid_category_and_missing_file():
     with pytest.raises(FileNotFoundError):
         resolver.load_dictionary("HGNC", "/nonexistent/path/hgnc.csv")
 
+
+def test_viral_proteins_resolve_under_gene_and_protein_categories():
+    resolver = SynonymResolver(ols_enabled=False)
+
+    expected = {
+        "EBNA1": "UniProt:P03211",
+        "EBNA-1": "UniProt:P03211",
+        "EBNA2": "UniProt:P12978",
+        "EBNA3A": "UniProt:P12977",
+        "EBNA3C": "UniProt:P03204",
+        "EBNALP": "UniProt:Q8AZK7",
+        "LMP1": "UniProt:P03230",
+        "LMP2B": "UniProt:P13285-2",
+        "BARF1": "UniProt:P03228",
+        "BZLF1": "UniProt:P03206",
+        "EBER-1": "NC_007605:EBER1",
+    }
+    for term, cid in expected.items():
+        for cat in ("GENE", "PROTEIN"):
+            res = resolver.resolve(term, category=cat)
+            assert res is not None, f"Failed to resolve {term} under {cat}"
+            assert res["category"] == "viral"
+            assert res["canonical_id"] == cid
+
+
+def test_short_symbols_do_not_fuzzy_collide():
+    resolver = SynonymResolver(ols_enabled=False)
+
+    for term, cat in (
+        ("blimp-1", "GENE"),
+        ("blmp1", "PROTEIN"),
+        ("cd27", "GENE"),
+        ("cd127", "GENE"),
+        ("pd1", "GENE"),
+    ):
+        res = resolver.resolve(term, category=cat)
+        if res is not None:
+            assert res["canonical_id"] not in ("UniProt:P03230", "HGNC:17635"), (
+                f"Short symbol {term} falsely fuzzy-matched {res}"
+            )
+

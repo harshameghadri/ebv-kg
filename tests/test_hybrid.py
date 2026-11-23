@@ -237,3 +237,10 @@ def test_reranker_fallback_on_failure(mock_clients):
     results = retriever.retrieve("viral", top_k=1)
     assert len(results) == 1
     assert results[0]["id"] == "chunk-1"
+
+
+def test_extract_fts_lexemes():
+    lex = HybridRetriever._extract_fts_lexemes("Role of EBNA-3C & CD70 in expression of WFS1!", exclude_stopwords=True)
+    assert lex == ["ebna", "3c", "cd70", "wfs1"]
+    lex_all = HybridRetriever._extract_fts_lexemes("role of expression", exclude_stopwords=False)
+    assert lex_all == ["role", "of", "expression"]

@@ -12,7 +12,7 @@ import requests
 
 logger = logging.getLogger(__name__)
 
-ALLOWED_ENTITY_TYPES = {"GENE", "PROTEIN", "CELL_TYPE", "DISEASE", "CHEMICAL", "ANATOMY"}
+ALLOWED_ENTITY_TYPES = {"GENE", "PROTEIN", "VIRAL_FACTOR", "CELL_TYPE", "DISEASE", "CHEMICAL", "ANATOMY"}
 
 BERN2_TYPE_MAP = {
     "gene": "GENE",

@@ -2,6 +2,7 @@
 
 import logging
 import os
+import re
 from typing import Any
 
 from app.retrieval.embeddings import EmbeddingClient
@@ -153,65 +154,21 @@ class HybridRetriever:
         except Exception as e:
             logger.warning("LanceDB FTS query failed: %s", e)
 
-        # Always augment with direct PostgreSQL keyword matching for high biological specificity
-        try:
-            import psycopg
-            from psycopg.rows import dict_row
-            pg_dsn = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_DSN")
-            if pg_dsn:
-                with psycopg.connect(pg_dsn, row_factory=dict_row) as conn:
-                    with conn.cursor() as cur:
-                        # Filter out generic stop-words AND generic scientific nouns (role, modifying, host, structure)
-                        generic_stopwords = {
-                            "and", "the", "for", "with", "from", "that", "this", "role", "modifying", 
-                            "host", "structure", "function", "effect", "mechanism", "study", "analysis",
-                            "protein", "gene", "cell", "cells", "type", "types", "expression", "involved"
-                        }
-                        bio_keywords = [w.strip() for w in query.split() if len(w.strip()) > 2 and w.strip().lower() not in generic_stopwords]
-                        
-                        if bio_keywords:
-                            # Primary match: MUST contain key biological entities (e.g. RPMS1, chromatin)
-                            where_clauses = ["c.content ILIKE %s" for _ in bio_keywords]
-                            and_sql = " AND ".join(where_clauses)
-                            params = [f"%{k}%" for k in bio_keywords] + [s_limit]
-                            
-                            cur.execute(f"""
-                                SELECT c.id, c.document_id, c.chunk_index, c.content, d.pmid, d.doi, d.title
-                                FROM document_chunks c
-                                LEFT JOIN documents d ON c.document_id = d.id
-                                WHERE {and_sql}
-                                LIMIT %s
-                            """, params)
-                            rows = cur.fetchall()
-                            
-                            # Fallback if AND returns few results: match key bio entities with OR
-                            if len(rows) < s_limit // 2:
-                                or_sql = " OR ".join(where_clauses)
-                                params_or = [f"%{k}%" for k in bio_keywords] + [s_limit]
-                                cur.execute(f"""
-                                    SELECT c.id, c.document_id, c.chunk_index, c.content, d.pmid, d.doi, d.title
-                                    FROM document_chunks c
-                                    LEFT JOIN documents d ON c.document_id = d.id
-                                    WHERE {or_sql}
-                                    LIMIT %s
-                                """, params_or)
-                                # Filter out any row that does not contain at least one bio_keyword
-                                for r in cur.fetchall():
-                                    cnt_matches = sum(1 for bk in bio_keywords if bk.lower() in (r.get("content") or "").lower() or bk.lower() in (r.get("title") or "").lower())
-                                    if cnt_matches >= 1:
-                                        rows.append(r)
-                            
-                            seen_ids = {s.get("id") for s in sparse_results}
-                            for r in rows:
-                                rid = str(r.get("id"))
-                                if rid not in seen_ids:
-                                    r["score"] = 0.9
-                                    sparse_results.append(r)
-                                    seen_ids.add(rid)
-
-        except Exception as pg_err:
-            logger.warning("PostgreSQL sparse retrieval failed: %s", pg_err)
-
+        # Always augment with direct PostgreSQL GIN FTS matching for high biological specificity
+        pg_dsn = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_DSN")
+        if pg_dsn:
+            lexemes = self._extract_fts_lexemes(query, exclude_stopwords=True)
+            if lexemes:
+                rows = self._query_pg_fts(pg_dsn, " & ".join(lexemes), s_limit)
+                if len(rows) < s_limit // 2 and len(lexemes) > 1:
+                    rows.extend(self._query_pg_fts(pg_dsn, " | ".join(lexemes), s_limit))
+                seen_ids = {str(s.get("id")) for s in sparse_results}
+                for r in rows:
+                    rid = str(r.get("id"))
+                    if rid not in seen_ids:
+                        r["score"] = 0.9
+                        sparse_results.append(r)
+                        seen_ids.add(rid)
 
         # 3. Candidate Fusion
         if fusion_method.lower() == "rrf":
@@ -223,34 +180,13 @@ class HybridRetriever:
                 dense_results, sparse_results, alpha=alpha
             )
 
-        if not combined_candidates:
-            # Fallback to PostgreSQL relational database text search
-            try:
-                import psycopg
-                from psycopg.rows import dict_row
-                pg_dsn = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_DSN")
-                if pg_dsn:
-                    with psycopg.connect(pg_dsn, row_factory=dict_row) as conn:
-                        with conn.cursor() as cur:
-                            # Split query words for ILIKE matching
-                            terms = [t for t in query.split() if len(t) > 2]
-                            if terms:
-                                ilike_clause = " OR ".join(["c.content ILIKE %s" for _ in terms])
-                                params = [f"%{t}%" for t in terms] + [top_k * 2]
-                                sql = f"""
-                                    SELECT c.id, c.document_id, c.chunk_index, c.content, d.pmid, d.doi, d.title
-                                    FROM document_chunks c
-                                    LEFT JOIN documents d ON c.document_id = d.id
-                                    WHERE {ilike_clause}
-                                    LIMIT %s
-                                """
-                                cur.execute(sql, params)
-                                rows = cur.fetchall()
-                                for r in rows:
-                                    r["score"] = 0.5
-                                    combined_candidates.append(r)
-            except Exception as pg_err:
-                logger.warning("PostgreSQL fallback search failed: %s", pg_err)
+        if not combined_candidates and pg_dsn:
+            # Fallback to PostgreSQL GIN FTS text search without stopword filter
+            lexemes = self._extract_fts_lexemes(query, exclude_stopwords=False)
+            if lexemes:
+                for r in self._query_pg_fts(pg_dsn, " | ".join(lexemes), top_k * 2):
+                    r["score"] = 0.5
+                    combined_candidates.append(r)
 
         if not combined_candidates:
             return []
@@ -285,6 +221,52 @@ class HybridRetriever:
             final_candidates.append({k: c.get(k) for k in output_keys})
 
         return final_candidates
+
+    @staticmethod
+    def _extract_fts_lexemes(query: str, exclude_stopwords: bool = True) -> list[str]:
+        """Extract deduplicated alphanumeric tsquery lexemes preserving biomedical symbols."""
+        stopwords = {
+            "an", "as", "at", "be", "by", "in", "is", "of", "on", "or", "to",
+            "and", "the", "for", "with", "from", "that", "this", "role", "modifying",
+            "host", "structure", "function", "effect", "mechanism", "study", "analysis",
+            "protein", "gene", "cell", "cells", "type", "types", "expression", "involved",
+        }
+        tokens = re.findall(r"[A-Za-z0-9]+", query.lower())
+        seen: set[str] = set()
+        lexemes: list[str] = []
+        for tok in tokens:
+            if len(tok) <= 1:
+                continue
+            if exclude_stopwords and tok in stopwords:
+                continue
+            if tok not in seen:
+                seen.add(tok)
+                lexemes.append(tok)
+        return lexemes
+
+    @staticmethod
+    def _query_pg_fts(pg_dsn: str, tsquery_str: str, limit: int) -> list[dict[str, Any]]:
+        """Query PostgreSQL document_chunks using the GIN simple FTS index."""
+        try:
+            import psycopg
+            from psycopg.rows import dict_row
+
+            sql = """
+                SELECT c.id, c.document_id, c.chunk_index, c.content, d.pmid, d.doi, d.title,
+                       ts_rank(to_tsvector('simple', COALESCE(c.content, '')), to_tsquery('simple', %s)) AS rank
+                FROM document_chunks c
+                LEFT JOIN documents d ON c.document_id = d.id
+                WHERE to_tsvector('simple', COALESCE(c.content, '')) @@ to_tsquery('simple', %s)
+                ORDER BY rank DESC
+                LIMIT %s
+            """
+            with psycopg.connect(pg_dsn, row_factory=dict_row) as conn:
+                with conn.cursor() as cur:
+                    cur.execute(sql, (tsquery_str, tsquery_str, limit))
+                    return list(cur.fetchall())
+        except Exception as pg_err:
+            logger.warning("PostgreSQL FTS query failed: %s", pg_err)
+            return []
 
     def _reciprocal_rank_fusion(
         self,

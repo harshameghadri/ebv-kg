@@ -48,7 +48,7 @@ except Exception:
 import psycopg
 
 
-from app.database.schema import init_db_schema
+from app.database.schema import apply_migrations, init_db_schema
 from app.retrieval.vector import LanceDBClient
 from app.materialization.neo4j_client import Neo4jClient
 from app.materialization.materializer import Materializer
@@ -138,6 +138,7 @@ def main() -> None:
         try:
             with psycopg.connect(args.pg_dsn) as conn:
                 init_db_schema(conn)
+                apply_migrations(conn)
             logger.info("PostgreSQL schema initialized successfully.")
         except Exception as e:
             logger.error("Failed to initialize PostgreSQL schema: %s", e)

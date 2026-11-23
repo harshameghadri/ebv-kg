@@ -118,7 +118,7 @@ class MockCursor:
                 })
 
         elif "INSERT INTO DOCUMENT_CHUNKS" in query_upper:
-            chunk_uuid, doc_id, chunk_index, content, token_count = self.last_params
+            chunk_uuid, doc_id, chunk_index, content, token_count, section = self.last_params
             
             # Check for existing chunk to simulate ON CONFLICT
             existing_uuid = None
@@ -128,6 +128,7 @@ class MockCursor:
                     existing_chunk.update({
                         "content": content,
                         "token_count": token_count,
+                        "section": section if section is not None else existing_chunk.get("section"),
                     })
                     break
             
@@ -140,6 +141,7 @@ class MockCursor:
                     "chunk_index": chunk_index,
                     "content": content,
                     "token_count": token_count,
+                    "section": section,
                 }
                 self.results_queue = [(chunk_uuid,)]
 

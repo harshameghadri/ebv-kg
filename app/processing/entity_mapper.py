@@ -77,9 +77,16 @@ def determine_relationship_type(t1: str, t2: str, chunk_content: str = "") -> st
 class EntityMapper:
     """Processes raw NER entities, normalizes them, and updates PostgreSQL database."""
 
-    def __init__(self, resolver: SynonymResolver | None = None) -> None:
+    def __init__(
+        self,
+        resolver: SynonymResolver | None = None,
+        co_occurrence_base: float = 0.6,
+        approval_threshold: float = 0.80,
+    ) -> None:
         """Initialize EntityMapper with a SynonymResolver."""
         self.resolver = resolver or SynonymResolver()
+        self.co_occurrence_base = co_occurrence_base
+        self.approval_threshold = approval_threshold
 
     def map_document_content(
         self,
@@ -87,6 +94,7 @@ class EntityMapper:
         doc_metadata: dict[str, Any],
         text_chunks: list[dict[str, Any]],
         ner_results: list[dict[str, Any]],
+        rel_conf_override: float | None = None,
     ) -> uuid.UUID:
         """Map document metadata, chunks, raw entities, and relationships to PostgreSQL.
 
@@ -188,18 +196,22 @@ class EntityMapper:
 
                     content = chunk.get("content") or chunk.get("text") or ""
                     token_count = chunk.get("token_count") or len(content.split())
+                    raw_section = chunk.get("section")
+                    section = str(raw_section)[:64] if raw_section is not None else None
 
                     # Concurrent-safe document chunks upsert
                     chunk_uuid = uuid.uuid4()
                     cursor.execute(
                         """
-                        INSERT INTO document_chunks (id, document_id, chunk_index, content, token_count)
-                        VALUES (%s, %s, %s, %s, %s)
+                        INSERT INTO document_chunks (id, document_id, chunk_index, content, token_count, section)
+                        VALUES (%s, %s, %s, %s, %s, %s)
                         ON CONFLICT (document_id, chunk_index) DO UPDATE 
-                        SET content = EXCLUDED.content, token_count = EXCLUDED.token_count
+                        SET content = EXCLUDED.content,
+                            token_count = EXCLUDED.token_count,
+                            section = COALESCE(EXCLUDED.section, document_chunks.section)
                         RETURNING id;
                         """,
-                        (chunk_uuid, doc_id, chunk_index, content, token_count)
+                        (chunk_uuid, doc_id, chunk_index, content, token_count, section)
                     )
                     row = cursor.fetchone()
                     if row:
@@ -399,14 +411,18 @@ class EntityMapper:
                         )
                         min_entity_conf = min(entity_conf_src, entity_conf_tgt)
 
-                        # Co-occurrence base (no LLM component yet)
-                        co_occurrence_base = 0.6
+                        # Co-occurrence base (or explicit LLM/curated base override)
+                        base_conf = (
+                            float(rel_conf_override)
+                            if rel_conf_override is not None
+                            else self.co_occurrence_base
+                        )
 
                         # Apply entity confidence gate per spec
                         if min_entity_conf < 0.60:
                             combined_confidence = 0.0
                         else:
-                            combined_confidence = co_occurrence_base * (
+                            combined_confidence = base_conf * (
                                 0.7 + 0.3 * min_entity_conf
                             )
 
@@ -442,7 +458,7 @@ class EntityMapper:
                     combined_confidence = rel_data["combined_confidence"]
 
                     # 3-tier curation gate per spec
-                    if combined_confidence >= 0.80:
+                    if combined_confidence >= self.approval_threshold:
                         curation_status = "APPROVED"
                     elif combined_confidence >= 0.50:
                         curation_status = "PENDING"

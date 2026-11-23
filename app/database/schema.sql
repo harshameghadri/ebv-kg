@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS document_chunks (
 
 -- Indexes for document_chunks
 CREATE INDEX IF NOT EXISTS idx_document_chunks_document_id ON document_chunks(document_id);
+CREATE INDEX IF NOT EXISTS idx_document_chunks_content_fts ON document_chunks USING GIN (to_tsvector('simple', COALESCE(content, '')));
 
 -- 3. Normalized Entities Table
 CREATE TABLE IF NOT EXISTS normalized_entities (

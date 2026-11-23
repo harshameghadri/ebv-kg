@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 from pathlib import Path
 
 import pytest
-from app.database.schema import get_schema_sql, init_db_schema, SCHEMA_SQL_PATH
+from app.database.schema import get_schema_sql, init_db_schema, apply_migrations, SCHEMA_SQL_PATH, MIGRATIONS_DIR
 
 
 def test_schema_sql_file_exists():
@@ -107,6 +107,7 @@ def test_schema_indexes():
     required_indexes = [
         "idx_documents_doi",
         "idx_documents_pmid",
+        "idx_document_chunks_content_fts",
         "idx_normalized_entities_canonical_id",
         "idx_normalized_entities_name",
         "idx_relationships_source_target",
@@ -158,3 +159,15 @@ def test_sql_syntax_validity():
         assert stmt.upper().startswith("CREATE TABLE") or stmt.upper().startswith("CREATE INDEX"), (
             f"Statement does not start with CREATE TABLE/INDEX: {stmt[:50]}..."
         )
+
+
+def test_apply_migrations_mock_execution():
+    mock_conn = MagicMock()
+    applied = apply_migrations(mock_conn)
+
+    expected_files = sorted(p.name for p in MIGRATIONS_DIR.glob("*.sql"))
+    assert "001_add_section_and_quality.sql" in applied
+    assert "002_add_chunks_fts_index.sql" in applied
+    assert applied == expected_files
+    assert mock_conn.execute.call_count == len(expected_files)
+    mock_conn.commit.assert_called_once()

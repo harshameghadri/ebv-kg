@@ -35,6 +35,7 @@ class ClaudeSynthesisClient:
         else:
             self.use_provider = "local"
             self.client = None
+        self.use_local = self.use_provider == "local"
 
     def _get_local_generator(self) -> Any:
         """Lazy load local HuggingFace text generation pipeline."""

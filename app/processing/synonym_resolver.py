@@ -85,15 +85,23 @@ class SynonymResolver:
         # Default built-in biomedical and EBV reference dictionary
         ebv_protein_entries = [
             {"term": "EBNA1", "canonical_id": "UniProt:P03211", "symbol": "EBNA1", "aliases": ["EBNA-1", "Epstein-Barr nuclear antigen 1", "EBNA 1"]},
-            {"term": "EBNA2", "canonical_id": "UniProt:P12977", "symbol": "EBNA2", "aliases": ["EBNA-2", "Epstein-Barr nuclear antigen 2", "EBNA 2"]},
+            {"term": "EBNA2", "canonical_id": "UniProt:P12978", "symbol": "EBNA2", "aliases": ["EBNA-2", "Epstein-Barr nuclear antigen 2", "EBNA 2"]},
+            {"term": "EBNA3A", "canonical_id": "UniProt:P12977", "symbol": "EBNA3A", "aliases": ["EBNA-3A", "EBNA 3A", "EBNA3"]},
+            {"term": "EBNA3B", "canonical_id": "UniProt:P03203", "symbol": "EBNA3B", "aliases": ["EBNA-3B", "EBNA 3B"]},
+            {"term": "EBNA3C", "canonical_id": "UniProt:P03204", "symbol": "EBNA3C", "aliases": ["EBNA-3C", "EBNA 3C"]},
+            {"term": "EBNALP", "canonical_id": "UniProt:Q8AZK7", "symbol": "EBNALP", "aliases": ["EBNA-LP", "EBNA5", "EBNA-5"]},
             {"term": "LMP1", "canonical_id": "UniProt:P03230", "symbol": "LMP1", "aliases": ["LMP-1", "Latent membrane protein 1", "LMP 1"]},
-            {"term": "LMP2A", "canonical_id": "UniProt:P13285", "symbol": "LMP2A", "aliases": ["LMP-2A", "Latent membrane protein 2A"]},
-            {"term": "LMP2B", "canonical_id": "UniProt:P13286", "symbol": "LMP2B", "aliases": ["LMP-2B", "Latent membrane protein 2B"]},
+            {"term": "LMP2A", "canonical_id": "UniProt:P13285-1", "symbol": "LMP2A", "aliases": ["LMP-2A", "Latent membrane protein 2A"]},
+            {"term": "LMP2B", "canonical_id": "UniProt:P13285-2", "symbol": "LMP2B", "aliases": ["LMP-2B", "Latent membrane protein 2B"]},
             {"term": "BZLF1", "canonical_id": "UniProt:P03206", "symbol": "BZLF1", "aliases": ["ZEBRA", "Zta", "Z", "EBV Zta"]},
             {"term": "BRLF1", "canonical_id": "UniProt:P03209", "symbol": "BRLF1", "aliases": ["Rta", "R", "EBV Rta"]},
-            {"term": "BARF1", "canonical_id": "UniProt:P03229", "symbol": "BARF1", "aliases": ["BARF-1"]},
+            {"term": "BHRF1", "canonical_id": "UniProt:P03182", "symbol": "BHRF1", "aliases": ["vBcl-2", "BHRF-1"]},
+            {"term": "BARF1", "canonical_id": "UniProt:P03228", "symbol": "BARF1", "aliases": ["BARF-1"]},
             {"term": "BALF5", "canonical_id": "UniProt:P03198", "symbol": "BALF5", "aliases": ["EBV DNA Polymerase"]},
             {"term": "BMRF1", "canonical_id": "UniProt:P03191", "symbol": "BMRF1", "aliases": ["EA-D", "EBV EA-D"]},
+            {"term": "EBER1", "canonical_id": "NC_007605:EBER1", "symbol": "EBER1", "aliases": ["EBER-1"]},
+            {"term": "EBER2", "canonical_id": "NC_007605:EBER2", "symbol": "EBER2", "aliases": ["EBER-2"]},
+            {"term": "RPMS1", "canonical_id": "NC_007605:RPMS1", "symbol": "RPMS1", "aliases": ["BART", "BARTs"]},
         ]
         DEFAULT_BIOMEDICAL_DICT: dict[str, list[dict[str, Any]]] = {
             "viral": ebv_protein_entries,
@@ -333,7 +341,11 @@ class SynonymResolver:
         clean_term = term.strip()
 
         if category:
-            cat_keys = [self._get_category_key(category)]
+            primary_key = self._get_category_key(category)
+            if primary_key in ("hgnc", "uniprot"):
+                cat_keys = [primary_key, "viral"]
+            else:
+                cat_keys = [primary_key]
         else:
             cat_keys = list(self._raw_map.keys())
 
@@ -366,8 +378,8 @@ class SynonymResolver:
                         "source": f"local_{cat}",
                     }
 
-        # 3. Fuzzy match
-        if norm_t and len(norm_t) >= 4:
+        # 3. Fuzzy match (require >= 8 chars on both query and target to avoid short-symbol collisions)
+        if norm_t and len(norm_t) >= 8:
             best_match = None
             best_score = 0.0
             best_cat = None
@@ -377,7 +389,7 @@ class SynonymResolver:
                 if cat not in self._term_list:
                     continue
                 for dict_norm_t, record in self._term_list[cat]:
-                    if abs(len_norm - len(dict_norm_t)) > 2:
+                    if len(dict_norm_t) < 8 or abs(len_norm - len(dict_norm_t)) > 2:
                         continue
                     score = SequenceMatcher(None, norm_t, dict_norm_t).ratio()
                     if score > best_score:
