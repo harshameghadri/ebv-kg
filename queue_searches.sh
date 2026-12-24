@@ -55,15 +55,16 @@ QUERIES=(
     "EBV lytic switch"
 )
 
-PYTHON_BIN="/home/harsha/ebv_KG_venv/bin/python"
-PIPELINE_SCRIPT="/storage/harsha_projects/ebv_KG/run_pipeline.py"
-STAGING_DIR="/storage/harsha_projects/ebv_KG/data/staging"
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PYTHON_BIN="${PYTHON_BIN:-python3}"
+PIPELINE_SCRIPT="$PROJECT_DIR/run_pipeline.py"
+STAGING_DIR="${STAGING_DIR:-$PROJECT_DIR/data/staging}"
 
-PG_DSN="postgresql://postgres:postgrespassword@localhost:5432/ebv_rag"
-NEO4J_URI="bolt://localhost:7687"
-NEO4J_USER="neo4j"
-NEO4J_PASS="neo4jpassword"
-LANCEDB_URI="/storage/harsha_projects/ebv_KG/data/lancedb/"
+PG_DSN="${DATABASE_URL:-postgresql://postgres:postgrespassword@localhost:5432/ebv_rag}"
+NEO4J_URI="${NEO4J_URI:-bolt://localhost:7687}"
+NEO4J_USER="${NEO4J_USER:-neo4j}"
+NEO4J_PASS="${NEO4J_PASSWORD:-neo4jpassword}"
+LANCEDB_URI="${LANCEDB_URI:-$PROJECT_DIR/data/lancedb/}"
 
 export ENABLE_BERN2=false
 export ENABLE_OLS=false
@@ -75,7 +76,7 @@ $PYTHON_BIN $PIPELINE_SCRIPT --query "init" --max-articles 0 --staging-dir $STAG
 echo "Queuing ${#QUERIES[@]} search terms in pueue..."
 
 # Enqueue tasks into dedicated dbingest group
-PUEUE_BIN="/storage/harsha_projects/server_environments/bin/pueue"
+PUEUE_BIN="${PUEUE_BIN:-pueue}"
 
 # Ensure group dbingest exists and has parallel 20 worker limit
 $PUEUE_BIN group add dbingest 2>/dev/null || true

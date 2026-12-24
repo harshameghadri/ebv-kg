@@ -582,15 +582,6 @@
             margin-top: 0.5rem;
         }
 
-        .demo-creds-box {
-            background: var(--bg-page);
-            border: 1px dashed var(--border-strong);
-            padding: 0.75rem;
-            border-radius: 6px;
-            margin-top: 1rem;
-            font-size: 0.78rem;
-            color: var(--text-secondary);
-        }
     </style>
 </head>
 <body>
@@ -601,8 +592,7 @@
             🧬 EBV Knowledge System <span class="brand-badge">SPOKE-GraphRAG v2.0</span>
         </div>
         <div class="sys-telemetry">
-            <div class="telemetry-item"><span class="status-dot"></span>Host: <span>rinamochana (100.80.27.49)</span></div>
-            <div class="telemetry-item">Papers: <span id="tele-docs">13,301</span></div>
+            <div class="telemetry-item"><span class="status-dot"></span>Papers: <span id="tele-docs">13,301</span></div>
             <div class="telemetry-item">Chunks: <span id="tele-chunks">237,725</span></div>
             <div class="telemetry-item">Entities: <span id="tele-entities">451,632</span></div>
             <div class="telemetry-item">Edges: <span id="tele-edges">30.0M</span></div>
@@ -833,11 +823,11 @@
             <form id="form-auth-login" onsubmit="handleLoginSubmit(event)">
                 <div class="modal-form-group">
                     <label>Email Address</label>
-                    <input type="email" id="login-email" class="modal-input" value="reviewer@ebv-kg.org" required>
+                    <input type="email" id="login-email" class="modal-input" placeholder="you@example.org" required>
                 </div>
                 <div class="modal-form-group">
                     <label>Password</label>
-                    <input type="password" id="login-pass" class="modal-input" value="reviewer123" required>
+                    <input type="password" id="login-pass" class="modal-input" required>
                 </div>
                 <button type="submit" class="btn-modal-submit">Sign In to Curator System</button>
             </form>
@@ -858,11 +848,6 @@
                 <button type="submit" class="btn-modal-submit">Register New Curator Account</button>
             </form>
 
-            <div class="demo-creds-box">
-                <b>🔑 Seeded Demo Accounts for Reviewers:</b><br>
-                • <b>Curator:</b> <code>reviewer@ebv-kg.org</code> / <code>reviewer123</code><br>
-                • <b>Admin:</b> <code>admin@ebv-kg.org</code> / <code>admin123</code>
-            </div>
         </div>
     </div>
 

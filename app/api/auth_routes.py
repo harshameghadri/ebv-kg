@@ -81,27 +81,21 @@ def ensure_tables_and_seed_users(conn: psycopg.Connection):
         cur.execute(schema_sql)
         conn.commit()
 
-        # Seed default reviewer account if missing
-        cur.execute("SELECT id FROM users WHERE email = %s", ("reviewer@ebv-kg.org",))
-        if not cur.fetchone():
-            default_reviewer_id = uuid.uuid4()
-            reviewer_pass_hash = hash_password("reviewer123")
-            cur.execute(
-                "INSERT INTO users (id, email, password_hash, full_name, role) VALUES (%s, %s, %s, %s, %s)",
-                (default_reviewer_id, "reviewer@ebv-kg.org", reviewer_pass_hash, "Dr. Harsha (Lead Reviewer)", "curator")
-            )
-            logger.info("Seeded default reviewer account: reviewer@ebv-kg.org")
-
-        # Seed default admin account if missing
-        cur.execute("SELECT id FROM users WHERE email = %s", ("admin@ebv-kg.org",))
-        if not cur.fetchone():
-            default_admin_id = uuid.uuid4()
-            admin_pass_hash = hash_password("admin123")
-            cur.execute(
-                "INSERT INTO users (id, email, password_hash, full_name, role) VALUES (%s, %s, %s, %s, %s)",
-                (default_admin_id, "admin@ebv-kg.org", admin_pass_hash, "EBV System Admin", "admin")
-            )
-            logger.info("Seeded default admin account: admin@ebv-kg.org")
+        # Seed initial accounts only when a password is supplied via the environment
+        for env_var, email, full_name, role in (
+            ("SEED_REVIEWER_PASSWORD", "reviewer@ebv-kg.org", "Lead Reviewer", "curator"),
+            ("SEED_ADMIN_PASSWORD", "admin@ebv-kg.org", "EBV System Admin", "admin"),
+        ):
+            password = os.getenv(env_var)
+            if not password:
+                continue
+            cur.execute("SELECT id FROM users WHERE email = %s", (email,))
+            if not cur.fetchone():
+                cur.execute(
+                    "INSERT INTO users (id, email, password_hash, full_name, role) VALUES (%s, %s, %s, %s, %s)",
+                    (uuid.uuid4(), email, hash_password(password), full_name, role)
+                )
+                logger.info("Seeded %s account: %s", role, email)
 
         conn.commit()
 
