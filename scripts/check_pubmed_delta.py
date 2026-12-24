@@ -154,11 +154,11 @@ def main() -> None:
     parser.add_argument("--since", default="2026/08/11", help="PubMed PDAT start (YYYY/MM/DD)")
     parser.add_argument(
         "--out-tsv",
-        default="/storage/harsha_projects/ebv_singlecell/10_Literature/ebv_kg_delta_since_2026_08_11.tsv",
+        default="data/pubmed_delta.tsv",
     )
     args = parser.parse_args()
 
-    email = os.getenv("NCBI_EMAIL") or os.getenv("email_id") or "harshameghadri@gmail.com"
+    email = os.getenv("NCBI_EMAIL") or os.getenv("email_id")
     api_key = os.getenv("NCBI_KEY") or os.getenv("NCBI_API_KEY")
 
     with psycopg.connect(args.pg_dsn) as conn:

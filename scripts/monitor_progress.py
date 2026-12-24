@@ -16,7 +16,7 @@ from pathlib import Path
 
 def get_pueue_status():
     """Fetch structured JSON status from Pueue CLI."""
-    pueue_bin = os.getenv("PUEUE_BIN", "/storage/harsha_projects/server_environments/bin/pueue")
+    pueue_bin = os.getenv("PUEUE_BIN", "pueue")
     if not os.path.exists(pueue_bin):
         pueue_bin = "pueue"
     try:
@@ -89,7 +89,7 @@ def draw_progress_bar(pct, width=25):
 
 def render_dashboard(watch=False):
     """Render terminal status dashboard."""
-    pueue_bin = os.getenv("PUEUE_BIN", "/storage/harsha_projects/server_environments/bin/pueue")
+    pueue_bin = os.getenv("PUEUE_BIN", "pueue")
     if not os.path.exists(pueue_bin):
         pueue_bin = "pueue"
 
@@ -136,7 +136,7 @@ def render_dashboard(watch=False):
         print("==================================================================================")
         print("                 🔬 EBV KNOWLEDGE SYSTEM - QUEUE PROGRESS MONITOR                 ")
         print("==================================================================================")
-        print(f" Time: {time.strftime('%Y-%m-%d %H:%M:%S CEST')} | Host: rinamochana")
+        print(f" Time: {time.strftime('%Y-%m-%d %H:%M:%S CEST')}")
         print(f" Active Workers: {len(running_tasks)} | Queued Tasks: {len(queued_tasks)} | Total History: {len(tasks)}")
         print("----------------------------------------------------------------------------------")
 

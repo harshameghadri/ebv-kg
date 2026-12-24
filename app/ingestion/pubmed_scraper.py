@@ -41,7 +41,7 @@ class PubMedScraper:
         self.staging_dir = Path(staging_dir)
         self.xml_dir = self.staging_dir / "xml"
         self.metadata_dir = self.staging_dir / "metadata"
-        self.email = email or os.getenv("NCBI_EMAIL") or os.getenv("ENTREZ_EMAIL") or "harshameghadri@gmail.com"
+        self.email = email or os.getenv("NCBI_EMAIL") or os.getenv("ENTREZ_EMAIL") or os.getenv("email_id")
         self.api_key = api_key or os.getenv("NCBI_KEY") or os.getenv("NCBI_API_KEY")
 
         self.xml_dir.mkdir(parents=True, exist_ok=True)

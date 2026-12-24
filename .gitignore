@@ -1,28 +1,8 @@
-# Internal Agent Documentation & Working Specs
-GEMINI.md
-AgentBehavior.md
-Handover.md
-Kanban.md
-master_ebv_system_spec.md
-multiscale_kg_schema_proposal.md
-ebv_core_knowledge_system_spec.md
-benchmark_and_innovations.md
-ebv_kg_project_health_report.md
-technical_challenges.md
-ebv-rag-engineering-doc-v2.md
-ebv-rag-engineering-spec.md
-AGENT_CONTEXT_CLAUDE_SCIENCE.md
-CLAUDE_SCIENCE_COMMITTEE_PROMPT.md
-EBV_KG_VERIFIED_FINDINGS.md
-EBV_KG_EXTENDED_SPECIALIST_DEEP_DIVE.md
-ebv_schema_gap.png
-substack/
-
-
-
-
-
-
+# Local working notes (only README.md is published)
+/*.md
+!/README.md
+/ebv_schema_gap.png
+/substack/
 
 # Environment and Secrets
 .env

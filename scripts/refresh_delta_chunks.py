@@ -42,9 +42,7 @@ from app.ingestion.pubmed_scraper import PubMedScraper  # noqa: E402
 
 logger = logging.getLogger("refresh_delta_chunks")
 
-DEFAULT_TSV = Path(
-    "/storage/harsha_projects/ebv_singlecell/10_Literature/ebv_kg_delta_since_2026_08_11.tsv"
-)
+DEFAULT_TSV = REPO_ROOT / "data" / "pubmed_delta.tsv"
 DEFAULT_STAGING = REPO_ROOT / "data" / "staging_delta_2026_11"
 DEFAULT_DSN = "postgresql://postgres:postgrespassword@127.0.0.1:5432/ebv_rag"
 
@@ -502,7 +500,7 @@ def main() -> None:
     args = argp.parse_args()
 
     api_key = os.getenv("NCBI_KEY") or os.getenv("NCBI_API_KEY")
-    email = os.getenv("email_id") or os.getenv("NCBI_EMAIL") or "harshameghadri@gmail.com"
+    email = os.getenv("email_id") or os.getenv("NCBI_EMAIL")
     sleep_sec = args.sleep if args.sleep is not None else (0.18 if api_key else 0.4)
 
     scraper = PubMedScraper(staging_dir=args.staging_dir, email=email, api_key=api_key)
